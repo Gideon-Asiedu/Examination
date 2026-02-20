@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern VR Luxury Villa</title>
+    <!-- A-Frame Library -->
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <script>
+        // Polyfill for THREE.js BufferGeometry aliases removed in newer versions
+        // This is needed for aframe-teleport-controls and other older components
+        if (typeof THREE !== 'undefined') {
+            THREE.PlaneBufferGeometry = THREE.PlaneGeometry;
+            THREE.BoxBufferGeometry = THREE.BoxGeometry;
+            THREE.CylinderBufferGeometry = THREE.CylinderGeometry;
+            THREE.BufferGeometry = THREE.BufferGeometry || THREE.Geometry; // Just in case
+            // Fix for setDynamic error
+            if (!THREE.BufferAttribute.prototype.setDynamic) {
+                THREE.BufferAttribute.prototype.setDynamic = function (dynamic) {
+                    this.usage = dynamic ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage;
+                    return this;
+                };
+            }
+            // Fix for addAttribute error
+            if (!THREE.BufferGeometry.prototype.addAttribute) {
+                THREE.BufferGeometry.prototype.addAttribute = THREE.BufferGeometry.prototype.setAttribute;
+            }
+        }
+    </script>
+    <!-- A-Frame Extras for Physics/Controls -->
+    <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
+    <!-- Environment Component -->
+    <script
+        src="https://unpkg.com/aframe-environment-component@1.3.3/dist/aframe-environment-component.min.js"></script>
+    <!-- Custom Components -->
+    <script src="js/components.js"></script>
+    <script src="https://unpkg.com/aframe-teleport-controls@0.3.1/dist/aframe-teleport-controls.min.js"></script>
+</head>
+
+<body>
+    <!-- 
+      Renderer Configuration:
+      - physicallyCorrectLights: Enables more realistic light falloff.
+      - antialias: smooth edges.
+      - shadowMap: enables shadows.
+      - colorManagement: correct color space handling.
+    -->
+    <a-scene
+        renderer="antialias: true; physicallyCorrectLights: true; colorManagement: true; shadowMap: {enabled: true, type: 'pcfsoft'};"
+        background="color: #87CEEB">
+
+        <!-- ASSET MANAGEMENT -->
+        <a-assets>
+            <img id="sky-day" src="https://cdn.aframe.io/360-image-gallery-boilerplate/img/sechelt.jpg">
+            <!-- Textures (We will use colors/procedural for now, but placeholders for future) -->
+            <a-mixin id="wall-mat" material="color: #FDFBF7; roughness: 0.8; metalness: 0"></a-mixin>
+            <a-mixin id="floor-mat" material="color: #8D6E63; roughness: 0.6; metalness: 0.1"></a-mixin>
+            <a-mixin id="glass-mat"
+                material="color: #E0F7FA; opacity: 0.4; transparent: true; roughness: 0.1; metalness: 0.9; side: double"></a-mixin>
+            <a-mixin id="metal-mat" material="color: #B0BEC5; roughness: 0.3; metalness: 0.8"></a-mixin>
+
+            <!-- Furniture Mixins -->
+            <a-mixin id="sofa-mat" material="color: #424242; roughness: 1.0"></a-mixin>
+
+            <!-- Custom Models -->
+            <a-asset-item id="floor-tile-model" src="3D%20model/Floor%20Tile.glb"></a-asset-item>
+            <a-asset-item id="car-model" src="3D%20model/CAR%20Model.glb"></a-asset-item>
+            <!-- Sourced Furniture Models -->
+            <a-asset-item id="chair-model" src="3D%20model/furnishing/SheenChair.glb"></a-asset-item>
+            <a-asset-item id="sofa-model" src="3D%20model/furnishing/Sofa.glb"></a-asset-item>
+            <a-asset-item id="water-bottle-model" src="3D%20model/furnishing/WaterBottle.glb"></a-asset-item>
+            <a-asset-item id="avocado-model" src="3D%20model/furnishing/Avocado.glb"></a-asset-item>
+            <a-asset-item id="teacup-model"
+                src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Teacup/glTF-Binary/Teacup.glb"></a-asset-item>
+            <a-asset-item id="dish-model"
+                src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/DishOlives/glTF-Binary/DishOlives.glb"></a-asset-item>
+            <a-asset-item id="camera-model"
+                src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/AntiqueCamera/glTF-Binary/AntiqueCamera.glb"></a-asset-item>
+            <a-asset-item id="plant-model"
+                src="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/DiffuseTransmissionPlant/glTF-Binary/DiffuseTransmissionPlant.glb"></a-asset-item>
+            <a-asset-item id="kitchen-model" src="3D%20model/Kitchen%20(1).glb"></a-asset-item>
+            <a-asset-item id="bathroom-model" src="3D%20model/Bathroom.glb"></a-asset-item>
+            <a-asset-item id="shower-model" src="3D%20model/Shower.glb"></a-asset-item>
+            <a-asset-item id="toilet-model" src="3D%20model/Toilet.glb"></a-asset-item>
+            <a-asset-item id="sink-model" src="3D%20model/Bathroom%20Sink.glb"></a-asset-item>
+            <a-asset-item id="toilet-paper-model" src="3D%20model/Bathroom%20Toilet%20Paper.glb"></a-asset-item>
+            <a-asset-item id="dining-set" src="3D%20model/Dining%20Set.glb"></a-asset-item>
+            <a-asset-item id="living-room-furniture" src="3D%20model/Living%20Room%20(1).glb"></a-asset-item>
+        </a-assets>
+
+        <!-- CAMERA RIG -->
+        <a-entity id="rig" position="0 1.6 8" movement-controls="fly: false; speed: 0.15">
+            <a-entity id="head" camera look-controls="pointerLockEnabled: true">
+                <a-cursor color="white" scale="0.5 0.5 0.5"></a-cursor>
+            </a-entity>
+            <!-- VR Controllers support -->
+            <a-entity laser-controls="hand: left"
+                teleport-controls="cameraRig: #rig; teleportOrigin: #head; button: trigger"></a-entity>
+            <a-entity laser-controls="hand: right"
+                teleport-controls="cameraRig: #rig; teleportOrigin: #head; button: trigger"></a-entity>
+        </a-entity>
+
+        <!-- AUDIO (Optional, commented out to avoid missing asset errors) -->
+        <!-- <a-sound src="url(ocean.mp3)" autoplay="true" loop="true" volume="0.5"></a-sound> -->
+
+        <!-- LIGHTING & ATMOSPHERE -->
+        <!-- Ambient Light (Fill) -->
+        <a-entity light="type: ambient; color: #FFF; intensity: 0.4"></a-entity>
+        <!-- Sun (Directional) with Shadows -->
+        <a-entity
+            light="type: directional; color: #FFFAF0; intensity: 2.5; castShadow: true; shadowCameraBottom: -20; shadowCameraTop: 20; shadowCameraLeft: -20; shadowCameraRight: 20"
+            position="-5 15 10"></a-entity>
+
+        <!-- Interior Lights (Grouped for Switch) -->
+        <a-entity id="interior-lights">
+            <a-entity id="interior-light-living" light="type: point; color: #FFF; intensity: 0.5; distance: 5; decay: 2"
+                position="0 2.5 2"></a-entity>
+            <a-entity id="interior-light-kitchen"
+                light="type: point; color: #FFD700; intensity: 0.6; distance: 4; decay: 2"
+                position="-4 2.5 4"></a-entity>
+            <a-entity id="interior-light-bedroom"
+                light="type: point; color: #FFC0CB; intensity: 0.5; distance: 4; decay: 2"
+                position="6 2.5 -2"></a-entity>
+        </a-entity>
+
+        <!-- VILLA CONTAINER -->
+        <!-- Lowered slightly to ground it, added foundation box -->
+        <a-entity id="villa" position="0 -0.15 -5" shadow="receive: true; cast: true">
+
+            <!-- FLOORS -->
+            <!-- Foundation Plinth to fix floating -->
+            <a-box position="-2 0.1 2" width="11.2" height="0.2" depth="11.2" color="#424242"></a-box>
+            <a-box position="5.5 0.1 -1" width="5.2" height="0.2" depth="7.2" color="#424242"></a-box>
+
+            <!-- Main Floor (Living + Kitchen) -->
+            <a-box id="floor-main" mixin="floor-mat" position="-2 0.21 2" width="11" height="0.1" depth="11"
+                shadow="receive: true"></a-box>
+            <!-- Bedroom Floor (Carpet texture via color) -->
+            <a-box id="floor-bedroom" position="5.5 0.21 -1" width="5" height="0.1" depth="7" color="#D7CCC8"
+                shadow="receive: true"></a-box>
+
+            <!-- CEILING (Roof Interior) -->
+            <a-box position="0 4.1 0" width="16" height="0.2" depth="14" color="#F5F5F5" shadow="cast: true"></a-box>
+            <!-- Exterior Roof Cap -->
+            <a-box position="0 4.3 0" width="16.5" height="0.1" depth="14.5" color="#333"></a-box>
+
+            <!-- WALLS -->
+            <!-- Exterior Back Wall - Split for Bedroom Window -->
+            <!-- Left section (x: -8 to 4, length 12, center at -2) -->
+            <a-box mixin="wall-mat" position="-2 2.2 -3.5" width="12" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Right section (x: 6.5 to 8, length 1.5, center at 7.25) -->
+            <a-box mixin="wall-mat" position="7.25 2.2 -3.5" width="1.5" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Window header above gap (x: 4 to 6.5) -->
+            <a-box mixin="wall-mat" position="5.25 3.4 -3.5" width="2.5" height="1.2" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Exterior Left Wall -->
+            <a-box mixin="wall-mat" position="-7.5 2.2 2" width="0.2" height="4" depth="11" shadow="cast: true"></a-box>
+            <!-- Exterior Right Wall (Next to Bedroom) - Split for Bathroom Door -->
+            <!-- South section (below door gap: z -7.5 to -2.8, length 4.7, center at -5.15) -->
+            <a-box mixin="wall-mat" position="8 2.2 -5.15" width="0.2" height="4" depth="4.7"
+                shadow="cast: true"></a-box>
+            <!-- North section (above door gap: z -1.2 to 7.5, length 8.7, center at 3.15) -->
+            <a-box mixin="wall-mat" position="8 2.2 3.15" width="0.2" height="4" depth="8.7"
+                shadow="cast: true"></a-box>
+            <!-- Door Header above gap (z -2.8 to -1.2, h 1m from 2.5 to 4) -->
+            <a-box mixin="wall-mat" position="8 3.25 -2" width="0.2" height="1.5" depth="1.6"
+                shadow="cast: true"></a-box>
+            <!-- Bathroom Door (sliding style) -->
+            <a-entity id="bathroom-door" position="8 1.25 -2" interactive-door="axis: z; distance: 1.5">
+                <a-box position="0 0 0" width="0.1" height="2.5" depth="1.4" color="#5D4037" class="clickable"
+                    shadow="cast: true">
+                    <a-box position="0 0 0.5" width="0.12" height="2.2" depth="0.9" color="#FFF" opacity="0.25"
+                        roughness="0.1"></a-box>
+                    <a-box position="0 0 0.7" width="0.05" height="0.5" depth="0.05" color="#B0BEC5"></a-box>
+                </a-box>
+            </a-entity>
+            <!-- Exterior Front Wall (Living Room Side) -->
+            <!-- Left of Main Door -->
+            <a-box mixin="wall-mat" position="-5 2.2 7.5" width="5" height="4" depth="0.2" shadow="cast: true"></a-box>
+            <!-- Right of Window -->
+            <a-box mixin="wall-mat" position="6.75 2.2 7.5" width="2.5" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Header above Main Door -->
+            <a-box mixin="wall-mat" position="-1 3.5 7.5" width="3" height="1" depth="0.2" shadow="cast: true"></a-box>
+
+            <!-- WINDOWS (Large Glass Panels) -->
+            <!-- Front Large Window -->
+            <a-box mixin="glass-mat" position="3 2.2 7.5" width="5" height="3.5" depth="0.1"
+                shadow="cast: false"></a-box>
+            <!-- Curtains removed -->
+
+            <!-- Bedroom Back Wall Window (upper half only - from mid wall to roof) -->
+            <!-- Solid sill below the window (floor to mid-height y=0 to y=2.2) -->
+            <a-box mixin="wall-mat" position="5.25 1.1 -3.5" width="2.5" height="2.2" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Glass window panel (upper quarter, y=2.2 to y=3.8) -->
+            <a-box mixin="glass-mat" position="5.25 3.0 -3.5" width="2.5" height="1.6" depth="0.1"
+                shadow="cast: false"></a-box>
+
+            <!-- INTERIOR PARTITIONS -->
+            <!-- Divider between Living/Kitchen and Bedroom -->
+            <!-- Back Section (Solid) z: -4.5 to 1.5 -->
+            <a-box mixin="wall-mat" position="3 2.2 -1.5" width="0.2" height="4" depth="6" shadow="cast: true"></a-box>
+            <!-- Front Section (Solid) z: 4.5 to 7.5 -->
+            <a-box mixin="wall-mat" position="3 2.2 6" width="0.2" height="4" depth="3" shadow="cast: true"></a-box>
+            <!-- Header (Above Door) z: 1.5 to 4.5 -->
+            <a-box mixin="wall-mat" position="3 3.5 3" width="0.2" height="1" depth="3" shadow="cast: true"></a-box>
+
+            <!-- Kitchen / Living Room Partition -->
+            <!-- Left Section x: -7.5 to -3.5 -->
+            <a-box mixin="wall-mat" position="-5.5 2.2 3.5" width="4.2" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Right Section x: -0.5 to 3 -->
+            <a-box mixin="wall-mat" position="1.25 2.2 3.5" width="3.5" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Header above Kitchen Door -->
+            <a-box mixin="wall-mat" position="-2 3.5 3.5" width="3" height="1" depth="0.2" shadow="cast: true"></a-box>
+
+            <!-- DECOR & INTERACTIVITY -->
+            <!-- Light Switch (Living Room Wall - Adjusted Position) -->
+            <a-entity id="light-switch-prop" position="2.8 1.4 5.5" rotation="0 -90 0" light-switch class="clickable">
+                <a-box width="0.2" height="0.4" depth="0.05" color="#EEE" shadow="cast: true"></a-box>
+                <a-box position="0 0 0.03" width="0.05" height="0.15" depth="0.05" color="#333"></a-box>
+                <a-text value="LIGHTS" position="0 0.3 0" align="center" width="2" color="#000"></a-text>
+            </a-entity>
+
+            <!-- Wall Art (Living Room) -->
+            <a-entity position="-3.5 2.5 0" rotation="0 90 0">
+                <a-box width="2" height="1.5" depth="0.1" color="#FFF" shadow="cast: true"></a-box>
+                <a-plane position="0 0 0.06" width="1.8" height="1.3" color="#FF5722"></a-plane>
+                <a-circle position="0 0 0.07" radius="0.4" color="#FFC107" position="0.2 0.2 0"></a-circle>
+            </a-entity>
+
+            <!-- Wall Art (Bedroom) -->
+            <a-entity position="0 2.5 0" rotation="0 90 0">
+                <a-box position="0 0 0" width="1.5" height="1.5" depth="0.1" color="#FFF" shadow="cast: true"></a-box>
+                <a-plane position="0 0 -0.06" rotation="0 180 0" width="1.3" height="1.3" color="#3F51B5"></a-plane>
+                <a-ring position="0 0 -0.07" rotation="0 180 0" radius-inner="0.3" radius-outer="0.5"
+                    color="#FFF"></a-ring>
+            </a-entity>
+
+            <!-- FURNITURE -->
+
+
+            <!-- KITCHEN AREA -->
+            <a-entity id="kitchen-group" position="-5.0 1.12 -1.5" rotation="0 0 0">
+                <!-- Kitchen Model: stretched in Z to fill space against back wall (z=-3.5) -->
+                <a-entity gltf-model="#kitchen-model" scale="3.0 2.5 4.0" position="0 0 0"
+                    shadow="cast: true; receive: true"></a-entity>
+
+
+                <!-- Kitchen Island Decor & Bar Stools: Re-aligned to the right and back of the now-left-front kitchen -->
+                <a-entity id="kitchen-island-group" position="2.2 0 1.8">
+                    <!-- Bar Stools -->
+                    <a-entity gltf-model="#chair-model" scale="1.5 1.5 1.5" position="1.2 0 0"
+                        rotation="0 -90 0"></a-entity>
+                    <a-entity gltf-model="#chair-model" scale="1.5 1.5 1.5" position="1.2 0 -0.5"
+                        rotation="0 -90 0"></a-entity>
+
+                    <!-- Decorative Items -->
+                    <a-entity gltf-model="#avocado-model" scale="2 2 2" position="0.3 0.9 0.2"></a-entity>
+                    <a-entity gltf-model="#teacup-model" scale="0.1 0.1 0.1" position="-0.2 0.85 0.1"
+                        rotation="0 45 0"></a-entity>
+                    <a-entity gltf-model="#dish-model" scale="0.15 0.15 0.15" position="-0.4 0.85 -0.2"
+                        rotation="0 -30 0"></a-entity>
+
+                    <!-- Pendant Lights above Island -->
+                    <a-entity position="0 2.5 0">
+                        <a-cylinder radius="0.005" height="1.5" position="0 -0.75 0" color="#333"></a-cylinder>
+                        <a-sphere radius="0.1" position="0 -1.5 0" color="#FFF"
+                            material="emissive: #FFF; emissiveIntensity: 2">
+                            <a-light type="point" intensity="0.5" distance="3" color="#FFF"></a-light>
+                        </a-sphere>
+                    </a-entity>
+                    <a-entity position="0 2.5 -0.6">
+                        <a-cylinder radius="0.005" height="1.5" position="0 -0.75 0" color="#333"></a-cylinder>
+                        <a-sphere radius="0.1" position="0 -1.5 0" color="#FFF"
+                            material="emissive: #FFF; emissiveIntensity: 2">
+                            <a-light type="point" intensity="0.5" distance="3" color="#FFF"></a-light>
+                        </a-sphere>
+                    </a-entity>
+                </a-entity>
+
+                <!-- Under Cabinet Warm Lights -->
+                <a-entity id="under-cabinet-lights">
+                    <a-entity light="type: point; color: #FFD700; intensity: 0.3; distance: 2"
+                        position="1.0 1.5 0.5"></a-entity>
+                    <a-entity light="type: point; color: #FFD700; intensity: 0.3; distance: 2"
+                        position="2.5 1.5 0.5"></a-entity>
+                </a-entity>
+            </a-entity>
+
+            <!-- LIVING ROOM (Original Layout) -->
+            <a-entity id="living-room-group" position="2 0 5">
+                <!-- Sofa East (Simple Box) -->
+                <a-entity id="sofa-east" position="0.5 0 0" rotation="0 -90 0" shadow="cast: true">
+                    <a-box position="0 0.3 0" width="2" height="0.4" depth="0.8" mixin="sofa-mat"></a-box> <!-- Seat -->
+                    <a-box position="0 0.7 -0.35" width="2" height="0.5" depth="0.2" mixin="sofa-mat"></a-box>
+                    <!-- Back -->
+                    <a-box position="-0.9 0.3 0" width="0.2" height="0.4" depth="0.8" mixin="sofa-mat"></a-box>
+                    <!-- Arm -->
+                    <a-box position="0.9 0.3 0" width="0.2" height="0.4" depth="0.8" mixin="sofa-mat"></a-box>
+                    <!-- Arm -->
+                </a-entity>
+
+                <!-- Sofa West (Simple Box) -->
+                <a-entity id="sofa-west" position="-2.5 0 0" rotation="0 90 0" shadow="cast: true">
+                    <a-box position="0 0.3 0" width="2" height="0.4" depth="0.8" mixin="sofa-mat"></a-box>
+                    <a-box position="0 0.7 -0.35" width="2" height="0.5" depth="0.2" mixin="sofa-mat"></a-box>
+                    <a-box position="-0.9 0.3 0" width="0.2" height="0.4" depth="0.8" mixin="sofa-mat"></a-box>
+                    <a-box position="0.9 0.3 0" width="0.2" height="0.4" depth="0.8" mixin="sofa-mat"></a-box>
+                </a-entity>
+
+                <!-- Coffee Table (Regular Glass Box) -->
+                <a-entity position="-1 0.3 0">
+                    <a-box width="1.2" height="0.05" depth="0.8" mixin="glass-mat"></a-box>
+                    <a-cylinder position="-0.5 -0.15 -0.3" radius="0.02" height="0.3" color="#333"></a-cylinder>
+                    <a-cylinder position="0.5 -0.15 -0.3" radius="0.02" height="0.3" color="#333"></a-cylinder>
+                    <a-cylinder position="-0.5 -0.15 0.3" radius="0.02" height="0.3" color="#333"></a-cylinder>
+                    <a-cylinder position="0.5 -0.15 0.3" radius="0.02" height="0.3" color="#333"></a-cylinder>
+                </a-entity>
+                <!-- Potted Plant in Corner -->
+                <a-entity gltf-model="#plant-model" scale="0.8 0.8 0.8" position="-2.5 0 -2.5"></a-entity>
+
+                <!-- New Living Room Furniture (Placed behind sofas) -->
+                <a-entity gltf-model="#living-room-furniture" position="0 0 -2" scale="1.2 1.2 1.2" rotation="0 0 0"
+                    shadow="cast: true; receive: true"></a-entity>
+            </a-entity>
+
+            <!-- BEDROOM AREA -->
+            <a-entity id="bedroom-group" position="5.5 0.2 -1">
+                <!-- Large Area Rug -->
+                <a-plane position="0 0.01 0.5" rotation="-90 0 0" width="4.5" height="6" color="#ECE2D0"
+                    roughness="1"></a-plane>
+
+                <!-- King-Size Bed -->
+                <a-entity id="king-bed" position="0 0 0">
+                    <!-- Base / Frame -->
+                    <a-box position="0 0.2 0" width="2.2" height="0.4" depth="2.4" color="#5D4037"
+                        shadow="cast: true"></a-box>
+                    <!-- Mattress / Bedding (Textured feel) -->
+                    <a-box position="0 0.5 0" width="2.1" height="0.3" depth="2.3" color="#FFFFFF"
+                        roughness="0.8"></a-box>
+                    <!-- Upholstered Headboard -->
+                    <a-box position="0 0.8 -1.2" width="2.4" height="1.6" depth="0.2" color="#795548"
+                        shadow="cast: true"></a-box>
+                    <!-- Pillows -->
+                    <a-box position="-0.5 0.7 -0.8" width="0.7" height="0.2" depth="0.4" color="#F5F5F5"
+                        rotation="20 0 0"></a-box>
+                    <a-box position="0.5 0.7 -0.8" width="0.7" height="0.2" depth="0.4" color="#F5F5F5"
+                        rotation="20 0 0"></a-box>
+                    <!-- Blanket (Draped feel) -->
+                    <a-box position="0 0.66 0.5" width="2.15" height="0.05" depth="1.2" color="#BDBDBD"
+                        roughness="0.9"></a-box>
+                </a-entity>
+
+                <!-- Nightstands & Lamps -->
+                <a-entity position="-1.5 0 -0.8">
+                    <a-box position="0 0.25 0" width="0.5" height="0.5" depth="0.5" color="#5D4037"
+                        shadow="cast: true"></a-box>
+                    <a-entity id="lamp-left" position="0 0.5 0" interactive-lamp class="clickable">
+                        <a-cylinder radius="0.02" height="0.3" color="#333"></a-cylinder>
+                        <a-cone position="0 0.25 0" radius-bottom="0.15" radius-top="0.05" height="0.3" color="#FFF"
+                            opacity="0.9" class="lamp-shade"></a-cone>
+                        <a-entity light="type: point; intensity: 0; distance: 4; color: #FFD54F"
+                            class="lamp-light"></a-entity>
+                    </a-entity>
+                </a-entity>
+                <a-entity position="1.5 0 -0.8">
+                    <a-box position="0 0.25 0" width="0.5" height="0.5" depth="0.5" color="#5D4037"
+                        shadow="cast: true"></a-box>
+                    <a-entity id="lamp-right" position="0 0.5 0" interactive-lamp class="clickable">
+                        <a-cylinder radius="0.02" height="0.3" color="#333"></a-cylinder>
+                        <a-cone position="0 0.25 0" radius-bottom="0.15" radius-top="0.05" height="0.3" color="#FFF"
+                            opacity="0.9" class="lamp-shade"></a-cone>
+                        <a-entity light="type: point; intensity: 0; distance: 4; color: #FFD54F"
+                            class="lamp-light"></a-entity>
+                    </a-entity>
+                </a-entity>
+
+                <!-- Lounge Area (Luxury Sofa) -->
+                <a-entity gltf-model="#sofa-model" scale="1.5 1.5 1.5" position="-1.5 0 2" rotation="0 180 0"
+                    shadow="cast: true"></a-entity>
+
+                <!-- Sliding Wardrobe -->
+                <a-entity id="wardrobe-group" position="2.2 0 2.0">
+                    <a-box position="0 1.1 0" width="0.4" height="2.2" depth="3.5" color="#5D4037"
+                        shadow="cast: true"></a-box>
+                    <!-- Doors -->
+                    <a-entity position="-0.21 1.1 -0.8" interactive-door="axis: z; distance: 1.5">
+                        <a-box width="0.02" height="2.1" depth="1.7" color="#FAFAFA" class="clickable" metalness="0.3">
+                            <a-box position="0 0 0.6" width="0.05" height="0.8" depth="0.02" color="#BDBDBD"></a-box>
+                            <!-- Handle -->
+                        </a-box>
+                    </a-entity>
+                </a-entity>
+
+                <!-- Curtains covering the bedroom back window (hanging flat against the back wall) -->
+                <a-entity id="curtains" position="-0.25 2.8 -2.48" sway-animation>
+                    <!-- Left curtain panel (flat against wall, covering left half of window) -->
+                    <a-box width="1.25" height="1.7" depth="0.03" color="#EAE0D5" opacity="0.92"
+                        position="-0.625 0 0"></a-box>
+                    <!-- Right curtain panel (flat against wall, covering right half of window) -->
+                    <a-box width="1.25" height="1.7" depth="0.03" color="#EAE0D5" opacity="0.92"
+                        position="0.625 0 0"></a-box>
+                    <!-- Curtain rod above the window (runs along X axis) -->
+                    <a-cylinder radius="0.02" height="2.9" rotation="0 0 90" color="#9E9E9E" metalness="0.8"
+                        position="0 0.9 0"></a-cylinder>
+                </a-entity>
+
+                <!-- Desk & Chair -->
+                <a-entity position="-1.8 0 -3">
+                    <a-box position="0 0.375 0" width="1.2" height="0.75" depth="0.6" color="#5D4037"
+                        shadow="cast: true"></a-box>
+                    <a-entity gltf-model="#chair-model" scale="1.5 1.5 1.5" position="0 0 0.6"
+                        rotation="0 180 0"></a-entity>
+                    <!-- Decor on Desk -->
+                    <a-entity gltf-model="#water-bottle-model" scale="1 1 1" position="0.4 0.76 0.1"></a-entity>
+                    <a-entity gltf-model="#camera-model" scale="0.2 0.2 0.2" position="-0.2 0.76 -0.1"
+                        rotation="0 150 0"></a-entity>
+                </a-entity>
+                <!-- Potted Plant next to Desk -->
+                <a-entity gltf-model="#plant-model" scale="1 1 1" position="-3 0 -3"></a-entity>
+
+            </a-entity>
+
+            <!-- BATHROOM EXTENSION ROOM (Attached to right side of villa, next to bedroom) -->
+            <a-entity id="bathroom-extension" position="0 0 0">
+                <!-- Extended Floor for bathroom room -->
+                <a-box position="10 0.15 -2" width="4" height="0.1" depth="4" material="color: #E8E0D8; roughness: 0.5"
+                    shadow="receive: true"></a-box>
+                <!-- Right Wall (outer boundary) -->
+                <a-box mixin="wall-mat" position="12.1 2.2 -2" width="0.2" height="4" depth="4.2"
+                    shadow="cast: true"></a-box>
+                <!-- Back Wall -->
+                <a-box mixin="wall-mat" position="10 2.2 -4.1" width="4.2" height="4" depth="0.2"
+                    shadow="cast: true"></a-box>
+                <!-- Front Wall -->
+                <a-box mixin="wall-mat" position="10 2.2 0.1" width="4.2" height="4" depth="0.2"
+                    shadow="cast: true"></a-box>
+                <!-- Ceiling -->
+                <a-box position="10 4.15 -2" width="4.2" height="0.2" depth="4.2" color="#F5F5F5"></a-box>
+                <!-- Bathroom Model (scaled to 0.02 to fit the room) -->
+                <a-entity id="bathroom-model-entity" gltf-model="#bathroom-model" position="10 0.21 -2"
+                    rotation="0 90 0" scale="0.02 0.02 0.02" shadow="cast: true; receive: true" frustum-culled="false">
+                </a-entity>
+                <!-- Shower: Height increased significantly (Y=2.2) to reach closer to ceiling -->
+                <a-entity id="shower-entity" gltf-model="#shower-model" position="11.4 0.5 -1.8" rotation="0 0 0"
+                    scale="0.85 2.2 1.2" shadow="cast: true; receive: true">
+                </a-entity>
+                <!-- Toilet: Restored to North-wall position -->
+                <a-entity id="toilet-entity" gltf-model="#toilet-model" position="9.2 0.21 -3.3" rotation="0 0 0"
+                    scale="0.7 0.7 0.7" material="color: #FFFFFF; roughness: 0.3; metalness: 0"
+                    shadow="cast: true; receive: true">
+                </a-entity>
+                <!-- Toilet Paper: side of toilet (North wall) -->
+                <a-entity id="toilet-paper-entity" gltf-model="#toilet-paper-model" position="8.7 0.7 -3.3"
+                    rotation="0 90 0" scale="0.7 0.7 0.7" shadow="cast: true; receive: true">
+                </a-entity>
+                <!-- Sink: Restored to South-West area -->
+                <a-entity id="sink-entity" gltf-model="#sink-model" position="8.4 0.21 -0.5" rotation="0 90 0"
+                    scale="0.7 0.7 0.7" material="color: #FFFFFF; roughness: 0.3; metalness: 0"
+                    shadow="cast: true; receive: true">
+                </a-entity>
+
+                <!-- Bathroom Ceiling Light -->
+                <a-entity light="type: point; color: #FFFFFF; intensity: 1.8; distance: 6"
+                    position="10 3.5 -2"></a-entity>
+                <!-- Exterior Roof Cap for bathroom extension -->
+                <a-box position="10 4.3 -2" width="4.4" height="0.15" depth="4.4" color="#333"
+                    shadow="cast: true"></a-box>
+            </a-entity>
+            <!-- INTERIOR PARTITIONS -->
+            <!-- Divider between Living/Kitchen and Bedroom (Split for Door) -->
+            <!-- Back Section (Wall) -->
+            <a-box mixin="wall-mat" position="3 2.2 -1.5" width="0.2" height="4" depth="6" shadow="cast: true"></a-box>
+            <!-- Front Header (Above Door) at z=3 -->
+            <a-box mixin="wall-mat" position="3 3.5 3" width="0.2" height="1" depth="3" shadow="cast: true"></a-box>
+
+            <!-- Kitchen / Living Room Partition (Wall between Z=1 and Z=5) -->
+            <!-- Placed at Z=3.5 -->
+            <!-- Left Section -->
+            <a-box mixin="wall-mat" position="-5.5 2.2 3.5" width="4.2" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Right Section -->
+            <a-box mixin="wall-mat" position="1.5 2.2 3.5" width="3.2" height="4" depth="0.2"
+                shadow="cast: true"></a-box>
+            <!-- Header above Kitchen Door -->
+            <a-box mixin="wall-mat" position="-2 3.5 3.5" width="2.8" height="1" depth="0.2"
+                shadow="cast: true"></a-box>
+
+            <!-- DECOR & INTERACTIVITY -->
+            <!-- Light Switch (Living Room Wall) -->
+            <!-- DOORS -->
+            <!-- DOORS - SLIGHTLY OPENED (Adjusted positions) -->
+
+            <!-- Main Sliding Door Entry (Fitted to Frame) -->
+            <a-entity id="main-door" position="-1 1.5 7.5" interactive-door="axis: x; distance: 2.8">
+                <a-box position="0 0 0" width="3" height="3" depth="0.1" color="#212121" class="clickable"
+                    shadow="cast: true">
+                    <a-box position="0 0 0" width="2.8" height="2.8" depth="0.12" color="#4fc3f7" opacity="0.5"
+                        metalness="0.5" roughness="0.1"></a-box>
+                    <a-box position="1.2 0 0.08" width="0.05" height="1" depth="0.05" color="#BBB"></a-box>
+                </a-box>
+            </a-entity>
+
+            <!-- Bedroom Door (Fitted to Frame) -->
+            <a-entity id="bedroom-door" position="3 1.5 3" rotation="0 90 0" interactive-door="axis: x; distance: -2.8">
+                <a-box position="0 0 0" width="3" height="3" depth="0.1" color="#3E2723" class="clickable"
+                    shadow="cast: true">
+                    <a-box position="0 0.2 0" width="2.6" height="2.4" depth="0.12" color="#FFF" opacity="0.3"
+                        roughness="0.2"></a-box>
+                    <a-box position="-1.2 0 0.06" width="0.05" height="0.6" depth="0.05" color="#SILVER"></a-box>
+                </a-box>
+            </a-entity>
+
+            <!-- Kitchen Door (Fitted to Frame) -->
+            <a-entity id="kitchen-door" position="-2 1.5 3.5" interactive-door="axis: x; distance: -2.6">
+                <a-box position="0 0 0" width="2.8" height="3" depth="0.1" color="#212121" class="clickable"
+                    shadow="cast: true">
+                    <a-box position="0 0.2 0" width="2.4" height="2.4" depth="0.12" color="#4fc3f7" opacity="0.3"
+                        roughness="0.2"></a-box>
+                    <a-box position="-1.2 0 0.06" width="0.05" height="0.6" depth="0.05" color="#SILVER"></a-box>
+                </a-box>
+            </a-entity>
+
+            <!-- ROOM LABELS (Hidden by default, can facilitate debugging) -->
+            <!-- <a-text value="Living Room" position="-3 2 3" color="black" rotation="0 180 0"></a-text> -->
+        </a-entity>
+
+        <!-- Walkway to Pool -->
+        <a-box position="14 0.06 2" width="4" height="0.02" depth="2" color="#BDBDBD" roughness="1"
+            shadow="receive: true"></a-box>
+
+        <!-- EXTERIOR / POOL AREA -->
+        <a-entity id="pool-area" position="18 0.1 2">
+            <!-- Decking around pool -->
+            <a-box position="0 0 0" width="12" height="0.1" depth="12" color="#E0E0E0" shadow="receive: true"></a-box>
+
+            <!-- Water Body -->
+            <a-box position="0 0.05 0" width="6" height="0.1" depth="10" color="#00BCD4" opacity="0.9" metalness="0.9"
+                roughness="0.1" water-animation="speed: 2; scale: 1" shadow="receive: true"></a-box>
+
+            <!-- Pool lights (underwater glow) -->
+            <a-entity light="type: point; color: #00FFFF; intensity: 0.8; distance: 8; decay: 2"
+                position="0 -0.5 0"></a-entity>
+            <a-entity light="type: point; color: #00FFFF; intensity: 0.8; distance: 8; decay: 2"
+                position="0 -0.5 3"></a-entity>
+            <a-entity light="type: point; color: #00FFFF; intensity: 0.8; distance: 8; decay: 2"
+                position="0 -0.5 -3"></a-entity>
+
+            <!-- Lounge Chair 1 (South of pool) -->
+            <a-entity position="4.5 0.05 -2" rotation="0 -90 0">
+                <!-- Frame / Legs (4 thin legs) -->
+                <a-box position="-0.85 0.1 0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="0.85 0.1 0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="-0.85 0.1 -0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="0.85 0.1 -0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <!-- Side Rails -->
+                <a-box position="0 0.2 0.27" width="1.9" height="0.04" depth="0.04" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="0 0.2 -0.27" width="1.9" height="0.04" depth="0.04" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <!-- Flat Seat Cushion -->
+                <a-box position="0.1 0.25 0" width="1.5" height="0.08" depth="0.55" color="#F5F5F5"
+                    roughness="0.9"></a-box>
+                <!-- Reclining Backrest (angled ~35deg at head end) -->
+                <a-box position="-0.93 0.48 0" width="0.6" height="0.08" depth="0.55" color="#F5F5F5" roughness="0.9"
+                    rotation="0 0 35"></a-box>
+                <!-- Backrest Support Bar -->
+                <a-box position="-0.82 0.38 0" width="0.05" height="0.35" depth="0.04" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2" rotation="0 0 35"></a-box>
+                <!-- Armrests -->
+                <a-box position="0.1 0.31 0.32" width="1.5" height="0.04" depth="0.06" color="#CFD8DC"
+                    metalness="0.5"></a-box>
+                <a-box position="0.1 0.31 -0.32" width="1.5" height="0.04" depth="0.06" color="#CFD8DC"
+                    metalness="0.5"></a-box>
+            </a-entity>
+
+            <!-- Lounge Chair 2 (North of pool) -->
+            <a-entity position="4.5 0.05 1" rotation="0 -90 0">
+                <!-- Frame / Legs (4 thin legs) -->
+                <a-box position="-0.85 0.1 0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="0.85 0.1 0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="-0.85 0.1 -0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="0.85 0.1 -0.25" width="0.05" height="0.2" depth="0.05" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <!-- Side Rails -->
+                <a-box position="0 0.2 0.27" width="1.9" height="0.04" depth="0.04" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <a-box position="0 0.2 -0.27" width="1.9" height="0.04" depth="0.04" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2"></a-box>
+                <!-- Flat Seat Cushion -->
+                <a-box position="0.1 0.25 0" width="1.5" height="0.08" depth="0.55" color="#F5F5F5"
+                    roughness="0.9"></a-box>
+                <!-- Reclining Backrest (angled ~35deg at head end) -->
+                <a-box position="-0.93 0.48 0" width="0.6" height="0.08" depth="0.55" color="#F5F5F5" roughness="0.9"
+                    rotation="0 0 35"></a-box>
+                <!-- Backrest Support Bar -->
+                <a-box position="-0.82 0.38 0" width="0.05" height="0.35" depth="0.04" color="#B0BEC5" metalness="0.8"
+                    roughness="0.2" rotation="0 0 35"></a-box>
+                <!-- Armrests -->
+                <a-box position="0.1 0.31 0.32" width="1.5" height="0.04" depth="0.06" color="#CFD8DC"
+                    metalness="0.5"></a-box>
+                <a-box position="0.1 0.31 -0.32" width="1.5" height="0.04" depth="0.06" color="#CFD8DC"
+                    metalness="0.5"></a-box>
+            </a-entity>
+        </a-entity>
+
+        <!-- LANDSCAPING -->
+        <!-- Palm Trees -->
+        <a-entity id="palm-1" position="-8 0 8">
+            <a-cylinder height="3" radius="0.2" color="#5D4037" roughness="1"></a-cylinder> <!-- Trunk -->
+            <a-entity position="0 2.8 0">
+                <a-cone position="0.5 0 0" rotation="0 0 -45" height="1.5" radius-bottom="0.1" color="#388E3C"></a-cone>
+                <a-cone position="-0.5 0 0" rotation="0 0 45" height="1.5" radius-bottom="0.1" color="#388E3C"></a-cone>
+                <a-cone position="0 0 0.5" rotation="45 0 0" height="1.5" radius-bottom="0.1" color="#388E3C"></a-cone>
+                <a-cone position="0 0 -0.5" rotation="-45 0 0" height="1.5" radius-bottom="0.1"
+                    color="#388E3C"></a-cone>
+            </a-entity>
+        </a-entity>
+
+        <a-entity id="palm-2" position="-9 0 -8">
+            <a-cylinder height="3.5" radius="0.25" color="#5D4037" roughness="1"></a-cylinder>
+            <a-entity position="0 3.3 0">
+                <a-cone position="0.6 0 0" rotation="0 0 -45" height="1.8" radius-bottom="0.1" color="#388E3C"></a-cone>
+                <a-cone position="-0.6 0 0" rotation="0 0 45" height="1.8" radius-bottom="0.1" color="#388E3C"></a-cone>
+                <a-cone position="0 0 0.6" rotation="45 0 0" height="1.8" radius-bottom="0.1" color="#388E3C"></a-cone>
+                <a-cone position="0 0 -0.6" rotation="-45 0 0" height="1.8" radius-bottom="0.1"
+                    color="#388E3C"></a-cone>
+            </a-entity>
+        </a-entity>
+
+        <a-entity id="palm-3" position="13 0 10">
+            <a-cylinder height="4" radius="0.3" color="#5D4037" roughness="1"></a-cylinder>
+            <a-entity position="0 3.8 0">
+                <a-cone position="0.7 0 0" rotation="0 0 -45" height="2" radius-bottom="0.15" color="#388E3C"></a-cone>
+                <a-cone position="-0.7 0 0" rotation="0 0 45" height="2" radius-bottom="0.15" color="#388E3C"></a-cone>
+                <a-cone position="0 0 0.7" rotation="45 0 0" height="2" radius-bottom="0.15" color="#388E3C"></a-cone>
+                <a-cone position="0 0 -0.7" rotation="-45 0 0" height="2" radius-bottom="0.15" color="#388E3C"></a-cone>
+            </a-entity>
+        </a-entity>
+
+        <!-- LUXURY CAR (3D Model) -->
+        <a-entity id="luxury-car" position="-5 0.05 12" rotation="0 180 0" scale="0.011 0.011 0.011"
+            gltf-model="#car-model" shadow="cast: true"></a-entity>
+
+        <!-- COMPOUND GROUND (Floor Tile Model inside Fence) -->
+        <!-- Scale 40x40 to cover fenced area roughly (-15 to 25 width=40, depth=30) -->
+        <a-entity id="compound-floor" position="5 0.01 3" scale="40 0.5 30" gltf-model="#floor-tile-model"
+            shadow="receive: true"></a-entity>
+
+        <!-- EXTERIOR GROUND (Grass outside / Base) -->
+        <a-entity id="ground" geometry="primitive: plane; width: 200; height: 200" rotation="-90 0 0"
+            material="color: #7CB342; roughness: 1" position="0 -0.05 0" shadow="receive: true"></a-entity>
+
+        <!-- FENCE / BOUNDARY WALL -->
+        <a-entity id="perimeter-fence">
+            <!-- Back Wall (Behind Villa) -->
+            <a-box position="5 1 -12" width="40" height="2" depth="0.5" color="#E0E0E0" shadow="cast: true"></a-box>
+
+            <!-- Front Wall (Split for Gate at x=-5) -->
+            <!-- Left Section (-15 to -8) -->
+            <a-box position="-11.5 1 18" width="7" height="2" depth="0.5" color="#E0E0E0" shadow="cast: true"></a-box>
+            <!-- Right Section (-2 to 25) -->
+            <a-box position="11.5 1 18" width="27" height="2" depth="0.5" color="#E0E0E0" shadow="cast: true"></a-box>
+
+            <!-- Main Gate (Sliding placeholder) -->
+            <a-box id="main-gate" position="-5 1 18" width="6" height="1.8" depth="0.2" color="#3E2723" roughness="0.8"
+                opacity="0.9"></a-box>
+            <a-text value="VILLA ENTRANCE" position="-5 1.5 18.2" rotation="0 180 0" align="center" color="#FFF"
+                width="8"></a-text>
+
+            <!-- Left Wall (Villa Side) -->
+            <a-box position="-15 1 3" width="0.5" height="2" depth="30.5" color="#E0E0E0" shadow="cast: true"></a-box>
+
+            <!-- Right Wall (Pool Side) -->
+            <a-box position="25 1 3" width="0.5" height="2" depth="30.5" color="#E0E0E0" shadow="cast: true"></a-box>
+
+            <!-- Pillars for aesthetics (Every 5 meters approx) -->
+            <!-- Back Pillars -->
+            <a-box position="-15 1.2 -12" width="0.8" height="2.4" depth="0.8" color="#5D4037"></a-box>
+            <a-box position="25 1.2 -12" width="0.8" height="2.4" depth="0.8" color="#5D4037"></a-box>
+
+            <!-- Front Pillars -->
+            <a-box position="-15 1.2 18" width="0.8" height="2.4" depth="0.8" color="#5D4037"></a-box>
+            <a-box position="25 1.2 18" width="0.8" height="2.4" depth="0.8" color="#5D4037"></a-box>
+
+            <!-- Gate Area Pillars (Front Center-ish) -->
+            <a-box position="-2 1.2 18" width="0.8" height="2.4" depth="0.8" color="#5D4037"></a-box>
+            <a-box position="2 1.2 18" width="0.8" height="2.4" depth="0.8" color="#5D4037"></a-box>
+        </a-entity>
+
+    </a-scene>
+</body>
+
+</html>
